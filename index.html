@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arizona Setday | SAMP Server</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;900&display=swap');
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background-color: #0d0216;
+            color: #ffffff;
+            overflow-x: hidden;
+            cursor: none;
+        }
+
+        #mouse-glow {
+            position: fixed;
+            width: 300px;
+            height: 300px;
+            background: radial-gradient(circle, rgba(168, 85, 247, 0.25) 0%, rgba(0, 0, 0, 0) 70%);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 9999;
+            transform: translate(-50%, -50%);
+            mix-blend-mode: screen;
+        }
+
+        #custom-cursor {
+            position: fixed;
+            width: 8px;
+            height: 8px;
+            background: #a855f7;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 10000;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 15px #a855f7, 0 0 30px #7c3aed;
+        }
+
+        /* Канвас для эффектов */
+        #effects-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        /* Новая складная панель управления */
+        .effects-wrapper {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 100;
+            display: flex;
+            align-items: flex-end;
+            gap: 10px;
+        }
+
+        .effects-menu {
+            background: rgba(22, 10, 37, 0.9);
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(168, 85, 247, 0.4);
+            padding: 15px;
+            border-radius: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+            transform: translateX(120%);
+            opacity: 0;
+            transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            pointer-events: none;
+        }
+
+        .effects-menu.open {
+            transform: translateX(0);
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .effects-toggle-btn {
+            width: 50px;
+            height: 50px;
+            background: #7c3aed;
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(124, 58, 237, 0.4);
+            transition: all 0.3s ease;
+            border: none;
+            color: white;
+        }
+
+        .effects-toggle-btn:hover {
+            transform: scale(1.05);
+            background: #6d28d9;
+        }
+
+        .effects-toggle-btn i {
+            transition: transform 0.5s ease;
+        }
+
+        .effects-toggle-btn.active i {
+            transform: rotate(-180deg);
+        }
+
+        .bg-purple-gradient {
+            background: linear-gradient(135deg, #1a0b2e 0%, #0d0216 100%);
+        }
+
+        .accent-purple {
+            color: #a855f7;
+        }
+
+        .btn-purple {
+            background: #7c3aed;
+            transition: all 0.3s ease;
+        }
+
+        .btn-purple:hover {
+            background: #6d28d9;
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(124, 58, 237, 0.3);
+        }
+
+        .modal-overlay {
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(8px);
+        }
+
+        .card-dark {
+            background: #160a25;
+            border: 1px solid #2d1b4d;
+        }
+
+        .cj-intro {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            transition: opacity 1s ease-in-out;
+            pointer-events: none;
+        }
+
+        .cj-image {
+            width: 320px;
+            height: auto;
+            margin-bottom: 2rem;
+            mix-blend-mode: screen; 
+            filter: drop-shadow(0 0 20px rgba(168, 85, 247, 0.5));
+        }
+
+        .arrow-pointer {
+            animation: bounceHorizontally 1s infinite;
+        }
+
+        @keyframes bounceHorizontally {
+            0%, 100% { transform: translateX(0); }
+            50% { transform: translateX(10px); }
+        }
+
+        .privilege-card:hover {
+            border-color: #a855f7;
+            background: #1e0d35;
+        }
+
+        .toggle-btn {
+            cursor: pointer;
+            padding: 10px 16px;
+            border-radius: 12px;
+            font-size: 13px;
+            font-weight: bold;
+            text-transform: uppercase;
+            transition: all 0.2s;
+            text-align: center;
+            border: 1px solid transparent;
+        }
+        .toggle-btn.active {
+            background: #a855f7;
+            color: white;
+            box-shadow: 0 0 10px rgba(168, 85, 247, 0.4);
+        }
+        .toggle-btn.inactive {
+            background: rgba(255,255,255,0.05);
+            color: #666;
+            border-color: rgba(255,255,255,0.1);
+        }
+
+        /* Анимация левитации логотипа */
+        @keyframes floating {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+        .floating-logo {
+            animation: floating 3s ease-in-out infinite;
+        }
+
+        /* Стили провода/энергетической линии */
+        .energy-wire-container {
+            position: relative;
+            width: 100%;
+            max-width: 1000px;
+            margin: 60px auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 40px;
+        }
+
+        .energy-wire {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 60%;
+            height: 4px;
+            background: linear-gradient(90deg, transparent, #a855f7, #7c3aed, #a855f7, transparent);
+            box-shadow: 0 0 15px #a855f7, 0 0 30px #7c3aed;
+            z-index: -1;
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .energy-wire::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, #ffffff, transparent);
+            animation: wire-glow 2s infinite linear;
+        }
+
+        @keyframes wire-glow {
+            0% { left: -100%; }
+            100% { left: 100%; }
+        }
+
+        /* Мобильная адаптивность для провода */
+        @media (max-width: 640px) {
+            .energy-wire-container {
+                flex-direction: column;
+                gap: 50px;
+            }
+            .energy-wire {
+                width: 4px;
+                height: 50%;
+                background: linear-gradient(180deg, transparent, #a855f7, #7c3aed, #a855f7, transparent);
+            }
+            .energy-wire::after {
+                background: linear-gradient(180deg, transparent, #ffffff, transparent);
+                animation: wire-glow-v 2s infinite linear;
+            }
+        }
+
+        @keyframes wire-glow-v {
+            0% { top: -100%; }
+            100% { top: 100%; }
+        }
+    </style>
+</head>
+<body class="bg-purple-gradient min-h-screen">
+
+    <!-- Элементы эффекта мыши -->
+    <div id="mouse-glow"></div>
+    <div id="custom-cursor"></div>
+
+    <!-- Канвас для дождя -->
+    <canvas id="effects-canvas"></canvas>
+
+    <!-- Новая складная панель управления -->
+    <div class="effects-wrapper">
+        <div id="effects-menu" class="effects-menu">
+            <div class="text-[10px] text-purple-400 font-black uppercase tracking-widest mb-1 px-2">Настройки атмосферы</div>
+            <button id="toggle-effects" class="toggle-btn active" onclick="toggleEffects()">Фиолетовый дождь: ВКЛ</button>
+        </div>
+        <button id="effects-master-btn" class="effects-toggle-btn" onclick="toggleMenu()" title="Настройка эффектов">
+            <i class="fas fa-chevron-left"></i>
+        </button>
+    </div>
+
+    <!-- Приветствие Си-Джея -->
+    <div id="cj-intro" class="cj-intro">
+        <img src="https://fbi.cults3d.com/uploaders/13651770/illustration-file/239aeb3a-a150-4dd0-b75a-2c4c983469fb/Carl_Johnson_GTA_San_Andreas-1.png" alt="CJ" class="cj-image">
+        <h1 class="text-4xl font-black text-center px-4 uppercase italic tracking-tighter">
+            Приветствую на <span class="accent-purple">Arizona Setday</span>!
+        </h1>
+    </div>
+
+    <!-- Навигация -->
+    <nav class="fixed top-0 w-full z-40 bg-black/50 backdrop-blur-md border-b border-purple-900/30">
+        <div class="max-w-7xl mx-auto px-6 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-6">
+                <span class="text-2xl font-black italic tracking-tighter">ARIZONA <span class="accent-purple">SETDAY</span></span>
+                <div class="hidden md:flex gap-4">
+                    <button onclick="toggleModal('play-modal')" class="px-4 py-2 bg-white/10 hover:bg-white/20 rounded-lg transition text-sm font-bold">Начать играть</button>
+                    <a href="#donate" class="px-4 py-2 bg-white/10 hover:bg-white/20 rounded-lg transition text-sm font-bold">Донат</a>
+                    <a href="https://vk.com/club236516588" target="_blank" class="px-4 py-2 bg-white/10 hover:bg-white/20 rounded-lg transition text-sm font-bold">Поддержка</a>
+                </div>
+            </div>
+            <div class="text-sm font-mono text-purple-400 bg-purple-950/50 px-3 py-1 rounded border border-purple-500/30">
+                IP: 188.127.241.74:3655
+            </div>
+        </div>
+    </nav>
+
+    <!-- Главный блок -->
+    <header class="pt-32 pb-20 px-6">
+        <div class="max-w-7xl mx-auto flex flex-col items-center text-center">
+            <h1 class="text-5xl md:text-8xl font-black mb-6 uppercase leading-none">Играй в <br><span class="accent-purple">свое удовольствие</span></h1>
+            <p class="text-gray-400 text-lg md:text-xl max-w-2xl mb-10">Добро пожаловать на уникальный проект Arizona Setday. Мы создали идеальную атмосферу для комфортной игры и RolePlay.</p>
+            <div class="flex flex-wrap justify-center gap-4">
+                <button onclick="toggleModal('play-modal')" class="px-12 py-5 btn-purple rounded-xl font-black text-lg uppercase">Присоединиться</button>
+                <a href="https://vk.com/club236516588" target="_blank" class="px-12 py-5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl font-black text-lg uppercase transition">Группа ВК</a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Донат и Привилегии -->
+    <section id="donate" class="py-20 px-6">
+        <div class="max-w-7xl mx-auto">
+            <div class="text-center mb-16">
+                <h2 class="text-4xl font-black mb-4 uppercase italic">Магазин <span class="accent-purple">Привилегий</span></h2>
+                <div class="h-1 w-24 bg-purple-600 mx-auto"></div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6 mb-20">
+                <div class="card-dark p-6 rounded-2xl privilege-card flex flex-col items-center text-center transition">
+                    <div class="w-16 h-16 mb-4 flex items-center justify-center bg-purple-900/30 rounded-full">
+                        <i class="fas fa-crown text-2xl accent-purple"></i>
+                    </div>
+                    <h3 class="font-bold mb-2">Лидер</h3>
+                    <p class="text-2xl font-black mb-4">520 <span class="text-sm">₽</span></p>
+                    <button onclick="openDonate(520)" class="w-full py-2 bg-purple-600/20 hover:bg-purple-600 rounded-lg transition text-sm font-bold mt-auto">Купить</button>
+                </div>
+
+                <div class="card-dark p-6 rounded-2xl privilege-card flex flex-col items-center text-center transition">
+                    <div class="w-16 h-16 mb-4 flex items-center justify-center bg-blue-900/30 rounded-full">
+                        <i class="fas fa-shield-alt text-2xl text-blue-400"></i>
+                    </div>
+                    <h3 class="font-bold mb-2">Мл. Модератор</h3>
+                    <p class="text-2xl font-black mb-4">642 <span class="text-sm">₽</span></p>
+                    <button onclick="openDonate(642)" class="w-full py-2 bg-blue-600/20 hover:bg-blue-600 rounded-lg transition text-sm font-bold mt-auto">Купить</button>
+                </div>
+
+                <div class="card-dark p-6 rounded-2xl privilege-card flex flex-col items-center text-center transition border-purple-500 shadow-lg shadow-purple-500/10">
+                    <div class="w-16 h-16 mb-4 flex items-center justify-center bg-purple-900/30 rounded-full">
+                        <i class="fas fa-user-shield text-2xl accent-purple"></i>
+                    </div>
+                    <h3 class="font-bold mb-2 text-purple-400">Ст. Модератор</h3>
+                    <p class="text-2xl font-black mb-4">730 <span class="text-sm">₽</span></p>
+                    <button onclick="openDonate(730)" class="w-full py-2 bg-purple-600/20 hover:bg-purple-600 rounded-lg transition text-sm font-bold mt-auto">Купить</button>
+                </div>
+
+                <div class="card-dark p-6 rounded-2xl privilege-card flex flex-col items-center text-center transition">
+                    <div class="w-16 h-16 mb-4 flex items-center justify-center bg-red-900/30 rounded-full">
+                        <i class="fas fa-gem text-2xl text-red-400"></i>
+                    </div>
+                    <h3 class="font-bold mb-2">Админ</h3>
+                    <p class="text-2xl font-black mb-4">1100 <span class="text-sm">₽</span></p>
+                    <button onclick="openDonate(1100)" class="w-full py-2 bg-red-600/20 hover:bg-red-600 rounded-lg transition text-sm font-bold mt-auto">Купить</button>
+                </div>
+
+                <div class="card-dark p-6 rounded-2xl privilege-card flex flex-col items-center text-center transition scale-105 border-yellow-500/50">
+                    <div class="w-16 h-16 mb-4 flex items-center justify-center bg-yellow-900/30 rounded-full">
+                        <i class="fas fa-star text-2xl text-yellow-400"></i>
+                    </div>
+                    <h3 class="font-bold mb-2 text-yellow-400">Ст. Админ</h3>
+                    <p class="text-2xl font-black mb-4">1458 <span class="text-sm">₽</span></p>
+                    <button onclick="openDonate(1458)" class="w-full py-2 bg-yellow-600/20 hover:bg-yellow-600 rounded-lg transition text-sm font-bold mt-auto">Купить</button>
+                </div>
+            </div>
+
+            <div class="max-w-md mx-auto card-dark p-8 rounded-3xl">
+                <h3 class="text-2xl font-bold mb-6 text-center italic">Пополнить счет</h3>
+                <div class="mb-6">
+                    <label class="block text-gray-400 text-sm mb-2">Сумма пополнения (₽)</label>
+                    <input type="number" id="donate-amount" value="100" class="w-full bg-black/40 border border-purple-900/50 rounded-xl px-4 py-3 focus:outline-none focus:border-purple-500 transition font-bold text-lg">
+                </div>
+                <button onclick="processDonate()" class="w-full py-4 btn-purple rounded-xl font-black uppercase tracking-wider text-lg">Купить валюту</button>
+                <p class="text-center text-gray-500 text-xs mt-4">Через DonationAlerts (bossadminsamp)</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Секция с двумя логотипами и энергетическим проводом -->
+    <div class="energy-wire-container">
+        <!-- Первый логотип (слева) - Увеличен до w-64 для масштаба -->
+        <img src="https://avatanplus.com/files/resources/original/57556bd056fcb15525ad25e4.png" alt="SAMP Logo 1" class="w-48 md:w-64 h-auto floating-logo filter drop-shadow-[0_0_20px_rgba(255,255,255,0.4)]">
+        
+        <!-- Провод -->
+        <div class="energy-wire"></div>
+        
+        <!-- Второй логотип (справа) - Увеличен до w-64 для соответствия первому -->
+        <img src="https://i.postimg.cc/rpw0Xtst/Gemini-Generated-Image-rjg6ekrjg6ekrjg6-no-bg-preview-(carve-photos).png" alt="SAMP Logo 2" class="w-48 md:w-64 h-auto floating-logo filter drop-shadow-[0_0_20px_rgba(168,85,247,0.5)]">
+    </div>
+
+    <footer class="py-10 border-t border-purple-900/20 text-center">
+        <p class="text-gray-600 text-sm italic">© 2026 Arizona Setday. Все права защищены.</p>
+    </footer>
+
+    <!-- Модалки -->
+    <div id="play-modal" class="fixed inset-0 z-50 modal-overlay hidden flex items-center justify-center p-6">
+        <div class="bg-[#160a25] w-full max-w-lg rounded-3xl border border-purple-500/30 p-8 relative overflow-hidden">
+            <button onclick="toggleModal('play-modal')" class="absolute top-4 right-4 text-gray-500 hover:text-white transition">
+                <i class="fas fa-times text-xl"></i>
+            </button>
+            <div class="text-center">
+                <h2 class="text-3xl font-black mb-2 uppercase italic">Как начать <span class="accent-purple">играть?</span></h2>
+                <p class="text-gray-400 mb-8">Скопируй адрес и добавь его в лаунчер SAMP</p>
+                <div class="relative inline-flex items-center gap-4 bg-black/50 p-6 rounded-2xl border-2 border-dashed border-purple-600 mb-6">
+                    <div class="absolute -left-12 arrow-pointer text-purple-500 text-3xl">
+                        <i class="fas fa-long-arrow-alt-right"></i>
+                    </div>
+                    <span id="server-ip" class="text-xl md:text-2xl font-mono font-bold text-white">188.127.241.74:3655</span>
+                    <button onclick="copyIP()" class="ml-2 text-purple-400 hover:text-purple-300 transition" title="Копировать IP">
+                        <i class="fas fa-copy text-2xl"></i>
+                    </button>
+                </div>
+                <div class="flex flex-col gap-3">
+                    <a href="https://arizona-rp.com/" target="_blank" class="py-4 bg-purple-600 hover:bg-purple-700 rounded-xl font-bold transition">Скачать лаунчер</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="copy-toast" class="fixed bottom-10 left-1/2 -translate-x-1/2 bg-green-500 text-white px-6 py-3 rounded-full font-bold shadow-xl transition-all opacity-0 translate-y-20 z-[60]">
+        IP скопирован!
+    </div>
+
+    <script>
+        // --- ПЕРЕМЕННЫЕ ЭФФЕКТОВ ---
+        const canvas = document.getElementById('effects-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        let effectsEnabled = true;
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        class RainDrop {
+            constructor() {
+                this.init();
+            }
+            init() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * -canvas.height;
+                this.length = Math.random() * 20 + 10;
+                this.speed = Math.random() * 8 + 4;
+                this.opacity = Math.random() * 0.3 + 0.1;
+            }
+            update() {
+                this.y += this.speed;
+                if (this.y > canvas.height) {
+                    this.init();
+                    this.y = -20;
+                }
+            }
+            draw() {
+                ctx.globalAlpha = this.opacity;
+                ctx.strokeStyle = '#a855f7';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(this.x, this.y);
+                ctx.lineTo(this.x, this.y + this.length);
+                ctx.stroke();
+            }
+        }
+
+        function createParticles() {
+            particles = [];
+            for (let i = 0; i < 120; i++) {
+                particles.push(new RainDrop());
+            }
+        }
+        createParticles();
+
+        function animateEffects() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            if (effectsEnabled) {
+                particles.forEach(p => {
+                    p.update();
+                    p.draw();
+                });
+            }
+            requestAnimationFrame(animateEffects);
+        }
+        animateEffects();
+
+        // Функции управления меню
+        function toggleMenu() {
+            const menu = document.getElementById('effects-menu');
+            const btn = document.getElementById('effects-master-btn');
+            menu.classList.toggle('open');
+            btn.classList.toggle('active');
+        }
+
+        function toggleEffects() {
+            effectsEnabled = !effectsEnabled;
+            const btn = document.getElementById('toggle-effects');
+            btn.innerText = effectsEnabled ? 'Фиолетовый дождь: ВКЛ' : 'Фиолетовый дождь: ВЫКЛ';
+            btn.className = `toggle-btn ${effectsEnabled ? 'active' : 'inactive'}`;
+        }
+
+        // --- МЫШКА ---
+        const glow = document.getElementById('mouse-glow');
+        const cursorPoint = document.getElementById('custom-cursor');
+
+        window.addEventListener('mousemove', (e) => {
+            requestAnimationFrame(() => {
+                glow.style.left = e.clientX + 'px';
+                glow.style.top = e.clientY + 'px';
+                cursorPoint.style.left = e.clientX + 'px';
+                cursorPoint.style.top = e.clientY + 'px';
+            });
+        });
+
+        // --- CJ INTRO ---
+        window.addEventListener('DOMContentLoaded', () => {
+            const intro = document.getElementById('cj-intro');
+            setTimeout(() => { intro.style.opacity = '1'; }, 100);
+            setTimeout(() => {
+                intro.style.opacity = '0';
+                setTimeout(() => { intro.style.display = 'none'; }, 1000);
+            }, 3000); 
+        });
+
+        // --- ОСТАЛЬНАЯ ЛОГИКА ---
+        function toggleModal(id) {
+            document.getElementById(id).classList.toggle('hidden');
+        }
+
+        function copyIP() {
+            const ip = document.getElementById('server-ip').innerText;
+            const el = document.createElement('textarea');
+            el.value = ip;
+            document.body.appendChild(el);
+            el.select();
+            document.execCommand('copy');
+            document.body.removeChild(el);
+
+            const toast = document.getElementById('copy-toast');
+            toast.classList.remove('opacity-0', 'translate-y-20');
+            toast.classList.add('opacity-100', 'translate-y-0');
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-20');
+                toast.classList.remove('opacity-100', 'translate-y-0');
+            }, 2000);
+        }
+
+        function openDonate(amount) {
+            const input = document.getElementById('donate-amount');
+            input.value = amount;
+            input.scrollIntoView({ behavior: 'smooth' });
+            input.style.borderColor = '#a855f7';
+            setTimeout(() => input.style.borderColor = '', 1000);
+        }
+
+        function processDonate() {
+            window.open(`https://www.donationalerts.com/r/bossadminsamp`, '_blank');
+        }
+
+        window.onclick = function(event) {
+            const playModal = document.getElementById('play-modal');
+            if (event.target == playModal) playModal.classList.add('hidden');
+        }
+    </script>
+</body>
+</html>
